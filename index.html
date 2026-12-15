@@ -1,0 +1,113 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Money Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{color-scheme:light;--teal:#229188;--navy:#0C2845;--pink:#FF5A80;--ice:#C7FEFF;--snow:#FCFAFA;--wine:#29040C;--line:#e3ecee}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--snow);color:var(--navy)}[hidden]{display:none!important}
+main{max-width:900px;margin:0 auto;padding:20px 14px;display:flex;flex-direction:column;gap:14px}
+input,select,button{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);padding:0 12px;background:#fff;color:var(--navy)}
+button{cursor:pointer;font-weight:700}.p{background:var(--navy);color:#fff;border-color:var(--navy)}:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1}.m{color:#4a5b70;font-size:14px}
+.tabs button{border:0;background:transparent}.tabs .on{background:var(--ice)}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.stats div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}.stats b{display:block;font-size:24px}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:right;color:#4a5b70;font-weight:400;font-size:13px}td,th{padding:9px 6px;border-top:1px solid var(--line)}
+.bar{height:6px;background:var(--line);border-radius:6px;margin-top:5px}.bar i{display:block;height:6px;border-radius:6px;background:var(--teal)}.bar i.over{background:var(--pink)}
+.neg{color:var(--wine);font-weight:700}.pos{color:#17706a;font-weight:700}.tot td{font-weight:700;background:var(--snow)}
+#msg{background:#ffe3ea;color:var(--wine);border-radius:12px;padding:10px 14px}
+.box{max-width:400px;margin:8vh auto;width:100%}
+</style></head><body><main>
+<div id="msg" role="alert" hidden></div>
+
+<section id="auth" class="card box"><h1 style="margin:0">Money Tracker</h1>
+<input id="em" type="email" placeholder="דוא״ל" autocomplete="email" aria-label="דוא״ל"><input id="pw" type="password" placeholder="סיסמה (6 תווים לפחות)" autocomplete="current-password" aria-label="סיסמה">
+<button class="p" id="login">כניסה</button><button id="signup">הרשמה</button></section>
+
+<section id="onb" class="card box" hidden><h2 style="margin:0">הצטרפות למשק בית</h2>
+<input id="hn" placeholder="שם למשק הבית" aria-label="שם"><button class="p" id="mk">יצירת משק בית חדש</button>
+<hr style="width:100%;border:0;border-top:1px solid var(--line)"><input id="cd" placeholder="קוד הזמנה מבן/בת הזוג" aria-label="קוד"><button id="jn">הצטרפות</button></section>
+
+<section id="app" hidden style="display:contents">
+<div class="row"><h1 style="margin:0" class="grow">Money Tracker</h1><button id="out">יציאה</button></div>
+<div class="row"><button id="pv" aria-label="חודש קודם">›</button><b id="ml" class="grow" style="text-align:center"></b><button id="nx" aria-label="חודש הבא">‹</button></div>
+<div class="tabs row"><button data-t="ov" class="on">סקירה</button><button data-t="ad">הוספה</button><button data-t="ls">תנועות</button><button data-t="bd">תקציב</button></div>
+
+<div data-p="ov" style="display:contents"><div class="stats" id="st"></div><div class="card"><h3 style="margin:0">הוצאות</h3><div id="te"></div></div><div class="card"><h3 style="margin:0">הכנסות</h3><div id="ti"></div></div>
+<div class="row"><button id="ex">הורדה לאקסל (CSV)</button><span class="m" id="inv"></span></div></div>
+
+<form data-p="ad" id="ef" class="card" hidden><h3 style="margin:0" id="eh">הוספת תנועה</h3>
+<div class="row"><select id="ek" aria-label="סוג"><option value="expense">הוצאה</option><option value="income">הכנסה</option></select><select id="ec" required aria-label="קטגוריה" class="grow"></select></div>
+<div class="row"><input id="ea" type="number" min="0.01" step="0.01" required placeholder="סכום ₪" aria-label="סכום"><input id="ed" type="date" required aria-label="תאריך"><input id="en" maxlength="100" placeholder="הערה" aria-label="הערה" class="grow"></div>
+<div class="row"><button class="p">שמירה</button><button type="button" id="ecx" hidden>ביטול עריכה</button></div></form>
+
+<div data-p="ls" class="card" hidden><div id="el"></div></div>
+
+<div data-p="bd" class="card" hidden><h3 style="margin:0">תקציב החודש</h3><p class="m" id="bn"></p><div id="bf"></div>
+<div class="row"><button class="p" id="bs">שמירת תקציב</button><button id="bc">העתקה מהחודש הקודם</button></div>
+<div class="row" style="border-top:1px solid var(--line);padding-top:12px"><input id="nc" maxlength="40" placeholder="קטגוריה חדשה" aria-label="קטגוריה חדשה"><select id="nk" aria-label="סוג"><option value="expense">הוצאה</option><option value="income">הכנסה</option></select><button id="na">הוספת קטגוריה</button></div></div>
+</section></main>
+<script>
+const SUPABASE_URL='https://nuarntyrrppaxchhqhna.supabase.co/rest/v1/',SUPABASE_ANON_KEY='sb_publishable_fRpADp7nQcTHOrH2CK1waw_NqkajJWQ';
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>Math.round(v).toLocaleString('he-IL')+' ₪';
+const MN=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const il=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{today:`${p.year}-${p.month}-${p.day}`,month:`${p.year}-${p.month}-01`,day:+p.day}};
+const addM=(ms,n)=>{const[y,m]=ms.split('-').map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,10)};
+const msg=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const show=id=>['auth','onb','app'].forEach(s=>$(s).hidden=s!==id);
+let sb,S={user:null,hh:null,code:'',cats:[],month:'',bud:{},ent:[],edit:null};
+if(SUPABASE_URL.startsWith('YOUR')){show('auth');msg('יש למלא את SUPABASE_URL ו־SUPABASE_ANON_KEY בראש הקובץ (ראה README).')}
+else{sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);boot()}
+async function boot(){const{data}=await sb.auth.getSession();S.user=data.session?.user||null;S.user?enter():show('auth')}
+async function enter(){
+ const{data:m}=await sb.from('members').select('household_id').eq('user_id',S.user.id).maybeSingle();
+ if(!m)return show('onb');S.hh=m.household_id;
+ const{data:h}=await sb.from('households').select('invite_code').eq('id',S.hh).single();S.code=h?.invite_code||'';
+ S.month=il().month;$('ed').value=il().today;show('app');await load()}
+async function auth(kind){msg('');const f=kind==='up'?sb.auth.signUp:sb.auth.signInWithPassword;
+ const{data,error}=await f.call(sb.auth,{email:$('em').value.trim(),password:$('pw').value});
+ if(error)return msg(error.message);if(!data.session)return msg('נשלח מייל אישור. אשר אותו וחזור לכאן להתחברות.');S.user=data.user;enter()}
+$('login').onclick=()=>auth('in');$('signup').onclick=()=>auth('up');
+$('mk').onclick=async()=>{const{error}=await sb.rpc('create_household',{hname:$('hn').value.trim()||'המשפחה'});error?msg(error.message):enter()};
+$('jn').onclick=async()=>{const{error}=await sb.rpc('join_household',{c:$('cd').value});error?msg(error.message):enter()};
+$('out').onclick=async()=>{await sb.auth.signOut();show('auth')};
+async function load(){
+ const[c,b,e]=await Promise.all([sb.from('categories').select('*').order('kind').order('name'),sb.from('budgets').select('category_id,amount').eq('month',S.month),
+  sb.from('entries').select('*').gte('entry_date',S.month).lt('entry_date',addM(S.month,1)).order('entry_date',{ascending:false})]);
+ const er=c.error||b.error||e.error;if(er)return msg(er.message);msg('');
+ S.cats=c.data;S.bud=Object.fromEntries(b.data.map(x=>[x.category_id,+x.amount]));S.ent=e.data;render()}
+const cn=id=>S.cats.find(c=>c.id===id)?.name||'';
+function rowH(n,b,v,k,tot){const d=k==='expense'?b-v:v-b,pct=b?Math.min(100,v/b*100):v?100:0,lb=d===0?'':k==='expense'?(d<0?'חריגה':'נחסך'):(d>0?'מעל הצפי':'מתחת לצפי');
+ return `<tr class="${tot?'tot':''}"><td>${esc(n)}${tot?'':`<div class="bar"><i class="${k==='expense'&&d<0?'over':''}" style="width:${pct}%"></i></div>`}<td>${money(b)}<td>${money(v)}<td class="${d<0?'neg':'pos'}">${d<0?'−':d>0?'+':''}${money(Math.abs(d))} <small>${lb}</small>`}
+function tbl(k){const a={};S.ent.forEach(x=>a[x.category_id]=(a[x.category_id]||0)+ +x.amount);let tb=0,ta=0;
+ const r=S.cats.filter(c=>c.kind===k).map(c=>{const b=S.bud[c.id]||0,v=a[c.id]||0;tb+=b;ta+=v;return rowH(c.name,b,v,k)}).join('');
+ return{h:`<table><tr><th>קטגוריה<th>תקציב<th>בפועל<th>הפרש</tr>${r}${rowH('סה״כ',tb,ta,k,1)}</table>`,tb,ta}}
+const canEdit=()=>S.month===il().month&&il().day<=10;
+function fillCats(){$('ec').innerHTML=S.cats.filter(c=>c.kind===$('ek').value).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}
+function render(){
+ const[y,m]=S.month.split('-');$('ml').textContent=`${MN[m-1]} ${y}`;
+ const e=tbl('expense'),i=tbl('income');$('te').innerHTML=e.h;$('ti').innerHTML=i.h;
+ $('st').innerHTML=[['הכנסות בפועל',i.ta],['הוצאות בפועל',e.ta],['יתרה',i.ta-e.ta],['תקציב הוצאות',e.tb]].map(([l,v])=>`<div>${l}<b>${money(v)}</b></div>`).join('');
+ $('inv').textContent='קוד הזמנה לבן/בת הזוג: '+S.code;fillCats();
+ $('el').innerHTML=S.ent.length?`<table>${S.ent.map(x=>`<tr><td>${x.entry_date.slice(8)}/${x.entry_date.slice(5,7)}<td>${esc(cn(x.category_id))}<div class="m">${esc(x.note)}</div><td class="${S.cats.find(c=>c.id===x.category_id)?.kind==='income'?'pos':''}">${money(+x.amount)}<td><button data-ed="${x.id}">עריכה</button> <button data-del="${x.id}">מחיקה</button>`).join('')}</table>`:'<p class="m">אין תנועות בחודש זה.</p>';
+ const ok=canEdit();$('bn').textContent=ok?'אפשר לערוך את התקציב עד ה־10 בחודש (שעון ישראל).':'התקציב נעול: עריכה אפשרית רק בחודש הנוכחי ועד ה־10.';
+ $('bf').innerHTML=`<table>${S.cats.map(c=>`<tr><td>${esc(c.name)} <span class="m">${c.kind==='income'?'(הכנסה)':''}</span><td><input type="number" min="0" step="1" data-cat="${c.id}" value="${S.bud[c.id]||''}" ${ok?'':'disabled'} aria-label="תקציב ${esc(c.name)}"></tr>`).join('')}</table>`;
+ $('bs').disabled=$('bc').disabled=!ok}
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!==b.dataset.t)});
+$('pv').onclick=()=>{S.month=addM(S.month,-1);load()};$('nx').onclick=()=>{S.month=addM(S.month,1);load()};$('ek').onchange=fillCats;
+$('ef').onsubmit=async e=>{e.preventDefault();const row={category_id:$('ec').value,entry_date:$('ed').value,amount:+$('ea').value,note:$('en').value.trim()||null};
+ const{error}=await(S.edit?sb.from('entries').update(row).eq('id',S.edit):sb.from('entries').insert({...row,household_id:S.hh}));
+ if(error)return msg(error.message);stopEdit();S.month=row.entry_date.slice(0,7)+'-01';await load()};
+function stopEdit(){S.edit=null;$('ef').reset();$('ed').value=il().today;$('eh').textContent='הוספת תנועה';$('ecx').hidden=true}
+$('ecx').onclick=stopEdit;
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.del&&confirm('למחוק את התנועה?')){const{error}=await sb.from('entries').delete().eq('id',b.dataset.del);error?msg(error.message):load()}
+ if(b.dataset.ed){const x=S.ent.find(t=>t.id===b.dataset.ed);S.edit=x.id;$('ek').value=S.cats.find(c=>c.id===x.category_id).kind;fillCats();$('ec').value=x.category_id;$('ea').value=x.amount;$('ed').value=x.entry_date;$('en').value=x.note||'';$('eh').textContent='עריכת תנועה';$('ecx').hidden=false;document.querySelector('[data-t=ad]').click()}});
+$('bs').onclick=async()=>{const rows=[...document.querySelectorAll('[data-cat]')].map(i=>({household_id:S.hh,category_id:i.dataset.cat,month:S.month,amount:+i.value||0}));
+ const{error}=await sb.from('budgets').upsert(rows,{onConflict:'category_id,month'});error?msg(error.message):(msg(''),load())};
+$('bc').onclick=async()=>{const{data,error}=await sb.from('budgets').select('category_id,amount').eq('month',addM(S.month,-1));if(error)return msg(error.message);
+ data.forEach(x=>{const i=document.querySelector(`[data-cat="${x.category_id}"]`);if(i)i.value=x.amount})};
+$('na').onclick=async()=>{const name=$('nc').value.trim();if(!name)return;const{error}=await sb.from('categories').insert({household_id:S.hh,name,kind:$('nk').value});error?msg(error.message):($('nc').value='',load())};
+$('ex').onclick=()=>{const q=v=>`"${String(v).replace(/"/g,'""')}"`,a={};S.ent.forEach(x=>a[x.category_id]=(a[x.category_id]||0)+ +x.amount);
+ const r=[['קטגוריה','סוג','תקציב','בפועל'],...S.cats.map(c=>[c.name,c.kind==='income'?'הכנסה':'הוצאה',S.bud[c.id]||0,a[c.id]||0])];
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+r.map(x=>x.map(q).join(',')).join('\n')],{type:'text/csv'}));l.download=`money-tracker-${S.month.slice(0,7)}.csv`;l.click()};
+</script></body></html>
